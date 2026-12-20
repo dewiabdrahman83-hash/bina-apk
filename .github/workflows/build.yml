@@ -1,0 +1,35 @@
+name: Build Rustudio APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: BludosG/Rustudio-Android
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Pasang Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - run: cargo install xbuild
+
+      - name: Bina APK
+        run: |
+          CARGO_PROFILE_RELEASE_LTO=thin x build -p rustudio-android --platform android --arch arm64 --format apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustudio-android-apk
+          path: target/x/release/android/rustudio-android.apk
