@@ -23,7 +23,6 @@ jobs:
           "$SDKM" "platforms;android-34" "build-tools;34.0.0"
           NDK="$ANDROID_NDK_LATEST_HOME"
           LLVM_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          ls "$LLVM_BIN" | grep -E "llvm-ar|clang$" || true
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
           echo "$LLVM_BIN" >> "$GITHUB_PATH"
@@ -34,7 +33,17 @@ jobs:
         run: |
           CARGO_PROFILE_RELEASE_LTO=thin x build -p rustudio-android --platform android --arch arm64 --format apk --release
 
+      - name: Tandatangani APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          APK=target/x/release/android/rustudio-android.apk
+          ls -la "$APK"
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Rustudio Debug"
+          "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out rustudio-signed.apk aligned.apk
+          "$BT/apksigner" verify --verbose rustudio-signed.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: rustudio-android-apk
-          path: target/x/release/android/rustudio-android.apk
+          name: rustudio-android-signed
+          path: rustudio-signed.apk
